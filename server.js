@@ -5,6 +5,10 @@ const { createAuth } = require('./auth');
 const cors = require('cors');
 const { getSessionConfig, createSessionMiddleware, createMongoSessionMiddleware } = require('./sessions');
 
+function isBrowsableCollection(name) {
+  return !['felhasznalok', 'sessions'].includes(name) && !name.startsWith('system.');
+}
+
 function createApp({ getMongoClient = defaultGetMongoClient, config = getSessionConfig(), sessionStore, logger = console } = {}) {
   const app = express();
   const { login, logout, csrfToken, requireAuth, requireCsrf } = createAuth(getMongoClient, logger, config);
@@ -46,14 +50,14 @@ function createApp({ getMongoClient = defaultGetMongoClient, config = getSession
     res.set('Cache-Control', 'no-store');
     try {
       const client = await getMongoClient();
-      await client.db('database').command({ ping: 1 }, { maxTimeMS: 5000 });
+      await client.db('feltalalok').command({ ping: 1 }, { maxTimeMS: 5000 });
       return res.json({ success: true, database: 'up' });
     } catch {
       return res.status(503).json({ success: false, database: 'unavailable' });
     }
   });
 
-  // Registration is disabled. Only accounts already in database.users can authenticate.
+  // Registration is disabled. Only accounts already in feltalalok.felhasznalok can authenticate.
   // app.post('/register', register);
 
   app.use((req, res, next) => {
@@ -95,14 +99,14 @@ function createApp({ getMongoClient = defaultGetMongoClient, config = getSession
   app.get('/collections', async (req, res) => {
     try {
       const client = await getMongoClient();
-      const collections = await client.db('sample_mflix')
+      const collections = await client.db('feltalalok')
         .listCollections({}, { nameOnly: true, maxTimeMS: 10000 })
         .toArray();
 
       res.json({
         success: true,
-        database: 'sample_mflix',
-        collections: collections.map((collection) => collection.name),
+        database: 'feltalalok',
+        collections: collections.map((collection) => collection.name).filter(isBrowsableCollection),
       });
     } catch {
       res.status(503).json({
@@ -114,6 +118,9 @@ function createApp({ getMongoClient = defaultGetMongoClient, config = getSession
 
   app.get('/collections/:collectionName', async (req, res) => {
     const { collectionName } = req.params;
+    if (!isBrowsableCollection(collectionName)) {
+      return res.status(404).json({ success: false, message: 'Collection not found.' });
+    }
     const limit = req.query.limit === undefined ? 100 : Number(req.query.limit);
     const skip = req.query.skip === undefined ? 0 : Number(req.query.skip);
 
@@ -131,7 +138,7 @@ function createApp({ getMongoClient = defaultGetMongoClient, config = getSession
 
     try {
       const client = await getMongoClient();
-      const db = client.db('sample_mflix');
+      const db = client.db('feltalalok');
       const collections = await db.listCollections(
         { name: collectionName },
         { nameOnly: true, maxTimeMS: 10000 },
@@ -149,7 +156,7 @@ function createApp({ getMongoClient = defaultGetMongoClient, config = getSession
         .maxTimeMS(10000)
         .toArray();
 
-      res.json({ success: true, database: 'sample_mflix', collection: collectionName, documents, limit, skip });
+      res.json({ success: true, database: 'feltalalok', collection: collectionName, documents, limit, skip });
     } catch {
       res.status(503).json({
         success: false,

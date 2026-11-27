@@ -7,7 +7,7 @@
 @baseUrl = http://localhost:3000
 @username = http_demo
 @password = Local-demo-password-2026!
-@collectionName = movies
+@collectionName = talalmany
 
 ### 1. Public server check — expect 200
 GET {{baseUrl}}/test
@@ -42,7 +42,7 @@ Accept: application/json
 GET {{baseUrl}}/db
 Accept: application/json
 
-### 7. List collections in sample_mflix — expect 200
+### 7. List collections in feltalalok — expect 200
 GET {{baseUrl}}/collections
 Accept: application/json
 
@@ -73,7 +73,7 @@ X-CSRF-Token: {{login.response.body.csrfToken}}
   "password": "{{password}}"
 }
 
-### Pets: read all pets in database.pets — expect 200 while logged in
+### Pets: read all pets in feltalalok.pets — expect 200 while logged in
 GET {{baseUrl}}/pets
 Accept: application/json
 

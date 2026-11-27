@@ -69,12 +69,12 @@ function createMongoSessionMiddleware(getMongoClient, config, logger = console) 
   async function initialize() {
     const client = await getMongoClient();
     // Await index setup explicitly so failures are caught and can be retried.
-    await client.db('database').collection('sessions').createIndex(
+    await client.db('feltalalok').collection('sessions').createIndex(
       { expires: 1 }, { expireAfterSeconds: 0 },
     );
     const store = MongoStore.create({
       client,
-      dbName: 'database',
+      dbName: 'feltalalok',
       collectionName: 'sessions',
       ttl: SESSION_MAX_AGE / 1000,
       autoRemove: 'disabled', // The TTL index above handles cleanup.

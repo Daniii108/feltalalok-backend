@@ -28,7 +28,7 @@ function createAuth(getMongoClient, logger = console, sessionConfig) {
   async function getUsers(onStage, ensureIndex = false) {
     onStage('mongodb-connection');
     const client = await getMongoClient();
-    const users = client.db('database').collection('users');
+    const users = client.db('feltalalok').collection('felhasznalok');
     if (!ensureIndex) return users;
     onStage('users-index');
     if (!indexPromise) {
@@ -61,7 +61,7 @@ function createAuth(getMongoClient, logger = console, sessionConfig) {
       stage = 'password-hashing';
       const passwordHash = await hashPassword(password);
       stage = 'users-insert';
-      const { insertedId } = await users.insertOne({ username, passwordHash, createdAt: new Date() });
+      const { insertedId } = await users.insertOne({ username, passwordHash, admim: false, createdAt: new Date() });
       return res.status(201).json({ success: true, user: { id: insertedId.toString(), username } });
     } catch (error) {
       if (error.code === 11000) {
@@ -112,7 +112,8 @@ function createAuth(getMongoClient, logger = console, sessionConfig) {
     res.set('Cache-Control', 'no-store');
     const username = normalizeUsername(req.body?.username);
     const password = req.body?.password;
-    if (!validCredentials(username, password)) {
+    if (!/^[a-z0-9_-]{3,32}$/.test(username) ||
+        typeof password !== 'string' || password.length < 1 || password.length > 128) {
       return res.status(401).json({ success: false, message: 'Invalid username or password.' });
     }
     let stage;
