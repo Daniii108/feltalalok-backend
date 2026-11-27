@@ -1,0 +1,120 @@
+# VS Code REST Client: click "Send Request" above each request.
+# Start the API: npm run dev
+# Set these credentials to the ONE account you already created.
+# Keep rest-client.rememberCookiesForSubsequentRequests enabled (default: true).
+# Run 3 (CSRF) then 4 (login), and then the protected requests.
+# REST Client automatically saves and sends the session cookie. No Basic header needed.
+@baseUrl = http://localhost:3000
+@username = http_demo
+@password = Local-demo-password-2026!
+@collectionName = movies
+
+### 1. Public server check — expect 200
+GET {{baseUrl}}/test
+Accept: application/json
+
+### 2. Public database health — expect 200 if MongoDB is reachable, otherwise 503
+GET {{baseUrl}}/health
+Accept: application/json
+
+### 3. Get a CSRF token and pre-login cookie — run BEFORE login, expect 200
+# @name csrf
+GET {{baseUrl}}/csrf-token
+Accept: application/json
+
+### 4. Log in with the existing account — expect 200 and a new session cookie
+# @name login
+POST {{baseUrl}}/login
+Content-Type: application/json
+Accept: application/json
+X-CSRF-Token: {{csrf.response.body.csrfToken}}
+
+{
+  "username": "{{username}}",
+  "password": "{{password}}"
+}
+
+### 5. Check the logged-in user — expect 200
+GET {{baseUrl}}/me
+Accept: application/json
+
+### 6. List databases — expect 200
+GET {{baseUrl}}/db
+Accept: application/json
+
+### 7. List collections in sample_mflix — expect 200
+GET {{baseUrl}}/collections
+Accept: application/json
+
+### 8. Read the first 20 documents — expect 200
+GET {{baseUrl}}/collections/{{collectionName}}?limit=20&skip=0
+Accept: application/json
+
+### 9. Read the next 20 documents — expect 200
+GET {{baseUrl}}/collections/{{collectionName}}?limit=20&skip=20
+Accept: application/json
+
+### 10. Missing collection while logged in — expect 404
+GET {{baseUrl}}/collections/__missing_collection_for_test__
+Accept: application/json
+
+### 11. Invalid pagination while logged in — expect 400
+GET {{baseUrl}}/collections/{{collectionName}}?limit=101
+Accept: application/json
+
+### 12. Registration is disabled even while logged in — expect 404, no user created
+POST {{baseUrl}}/register
+Content-Type: application/json
+Accept: application/json
+X-CSRF-Token: {{login.response.body.csrfToken}}
+
+{
+  "username": "blocked_new_user",
+  "password": "{{password}}"
+}
+
+### Pets: read all pets in database.pets — expect 200 while logged in
+GET {{baseUrl}}/pets
+Accept: application/json
+
+### Pets: create a pet — expect 201 while logged in
+# Each send creates a new document. Use the CSRF token returned by login.
+POST {{baseUrl}}/pets
+Content-Type: application/json
+Accept: application/json
+X-CSRF-Token: {{login.response.body.csrfToken}}
+
+{
+  "name": "Milo",
+  "species": "cat",
+  "timeOfBirth": "2024-05-12T08:30:00Z",
+  "gender": "male"
+}
+
+### Pets: read pets again to see the new document — expect 200
+GET {{baseUrl}}/pets
+Accept: application/json
+
+### 13. Logout without CSRF token — expect 403; session stays logged in
+POST {{baseUrl}}/logout
+Accept: application/json
+
+### 14. Log out — expect 200; server deletes session and clears cookie
+# Login rotates CSRF tokens: use the token returned by LOGIN for this request.
+POST {{baseUrl}}/logout
+Accept: application/json
+X-CSRF-Token: {{login.response.body.csrfToken}}
+
+### 15. Verify access is blocked AFTER logout — expect 401
+GET {{baseUrl}}/collections
+Accept: application/json
+
+### 16. Verify the user is logged out — expect 401
+GET {{baseUrl}}/me
+Accept: application/json
+
+### Pets: reading after logout is blocked — expect 401
+GET {{baseUrl}}/pets
+Accept: application/json
+
+# To log in again, rerun request 3, then request 4.
