@@ -1,6 +1,7 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
-const { getMongoClient, closeMongoConnection } = require('../mongodb');
+const { closeMongoConnection } = require('../src/config/database');
+const { getModels } = require('../src/models');
 
 const schemas = {
   kapcsol: { fields: ['tkod', 'fkod'], numbers: ['tkod', 'fkod'], keys: ['tkod', 'fkod'] },
@@ -37,7 +38,7 @@ async function readCollection(name, schema) {
 }
 
 async function uploadFeltalalok() {
-  // Read and validate every file before connecting or writing to MongoDB.
+  // Parse every file before connecting; validate all documents before any writes.
   const collections = await Promise.all(Object.entries(schemas).map(async ([name, schema]) => ({
     name,
     schema,
@@ -45,17 +46,16 @@ async function uploadFeltalalok() {
   })));
 
   try {
-    const client = await getMongoClient();
-    const db = client.db('feltalalok');
+    const models = await getModels();
+    for (const { name, documents } of collections) {
+      await Promise.all(documents.map(document => new models[name](document).validate()));
+    }
     for (const { name, schema, documents } of collections) {
-      const collection = db.collection(name);
-      await collection.createIndex(
-        Object.fromEntries(schema.keys.map((key) => [key, 1])),
-        { unique: true },
-      );
+      const model = models[name];
+      await model.createIndexes();
       if (!documents.length) continue;
       // Upserts generate standard MongoDB ObjectIds and retain them on reruns.
-      const result = await collection.bulkWrite(documents.map((document) => ({
+      const result = await model.bulkWrite(documents.map((document) => ({
         updateOne: {
           filter: Object.fromEntries(schema.keys.map((key) => [key, document[key]])),
           update: { $set: document },

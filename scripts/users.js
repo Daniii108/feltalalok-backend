@@ -1,5 +1,6 @@
-const { getMongoClient, closeMongoConnection } = require('../mongodb');
-const { hashPassword } = require('../passwords');
+const { closeMongoConnection } = require('../src/config/database');
+const { getModels } = require('../src/models');
+const { hashPassword } = require('../src/utils/passwords');
 
 async function seedUsers() {
   const users = await Promise.all([
@@ -12,11 +13,11 @@ async function seedUsers() {
   })));
 
   try {
-    const client = await getMongoClient();
-    const collection = client.db('feltalalok').collection('felhasznalok');
-    await collection.createIndex({ username: 1 }, { unique: true });
+    const { felhasznalok: usersModel } = await getModels();
+    await Promise.all(users.map(user => new usersModel(user).validate()));
+    await usersModel.createIndexes();
     // MongoDB generates ObjectId values; reruns preserve existing users.
-    const result = await collection.bulkWrite(users.map((user) => ({
+    const result = await usersModel.bulkWrite(users.map((user) => ({
       updateOne: {
         filter: { username: user.username },
         update: { $setOnInsert: user },
