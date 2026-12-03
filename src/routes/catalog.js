@@ -3,7 +3,7 @@ const { requireAdmin } = require('../middleware/auth');
 const { createCatalogService } = require('../services/catalog');
 const { recordTypes, parseRecord } = require('../validators/catalog');
 
-function createCatalogRouter(getModels) {
+function createCatalogReadRouter(getModels) {
   const router = express.Router();
   const catalog = createCatalogService(getModels);
 
@@ -16,7 +16,14 @@ function createCatalogRouter(getModels) {
     }
   });
 
-  // Both record types follow the same save rules, but their routes stay explicit below.
+  return router;
+}
+
+function createCatalogRouter(getModels) {
+  const router = express.Router();
+  const catalog = createCatalogService(getModels);
+
+  // Only inventions may be changed through the application.
   function changeRecord(type, action) {
     return async (req, res) => {
       const { key } = recordTypes[type];
@@ -53,9 +60,13 @@ function createCatalogRouter(getModels) {
     };
   }
 
-  router.post('/kutato', requireAdmin, changeRecord('kutato', 'create'));
-  router.put('/kutato/:code', requireAdmin, changeRecord('kutato', 'update'));
-  router.delete('/kutato/:code', requireAdmin, changeRecord('kutato', 'delete'));
+  function rejectResearcherWrite(req, res) {
+    return res.status(403).json({ success: false, message: 'Researchers are read-only.' });
+  }
+
+  router.post('/kutato', rejectResearcherWrite);
+  router.put('/kutato/:code', rejectResearcherWrite);
+  router.delete('/kutato/:code', rejectResearcherWrite);
   router.post('/talalmany', requireAdmin, changeRecord('talalmany', 'create'));
   router.put('/talalmany/:code', requireAdmin, changeRecord('talalmany', 'update'));
   router.delete('/talalmany/:code', requireAdmin, changeRecord('talalmany', 'delete'));
@@ -63,4 +74,4 @@ function createCatalogRouter(getModels) {
   return router;
 }
 
-module.exports = { createCatalogRouter };
+module.exports = { createCatalogRouter, createCatalogReadRouter };

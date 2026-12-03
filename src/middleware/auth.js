@@ -4,7 +4,7 @@ const { logError } = require('../utils/logError');
 
 function requireAdmin(req, res, next) {
   if (req.user?.admim !== true) {
-    return res.status(403).json({ success: false, message: 'Only administrators can change records.' });
+    return res.status(403).json({ success: false, message: 'Administrator access required.' });
   }
   return next();
 }

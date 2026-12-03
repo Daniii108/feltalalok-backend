@@ -9,10 +9,10 @@ const { requireCsrf } = require('./middleware/csrf');
 const { errorHandler } = require('./middleware/errorHandler');
 const { createHealthRouter } = require('./routes/health');
 const { createAuthRouter } = require('./routes/auth');
-const { createCatalogRouter } = require('./routes/catalog');
+const { createCatalogRouter, createCatalogReadRouter } = require('./routes/catalog');
 const { createDatabaseRouter } = require('./routes/database');
+const { createMessagesRouter } = require('./routes/messages');
 
-// Tests provide in-memory dependencies; normal startup uses Mongoose and MongoDB sessions.
 function createApp({
   getMongoClient = defaultGetMongoClient,
   getModels = defaultGetModels,
@@ -38,10 +38,13 @@ function createApp({
     res.set('Cache-Control', 'no-store');
     next();
   });
+  // Public catalog reads do not depend on a session or its backing store.
+  app.use(createCatalogReadRouter(getModels));
   app.use(sessionStore
     ? createSessionMiddleware(config, sessionStore)
     : createMongoSessionMiddleware(getMongoClient, config, logger));
   app.use(createAuthRouter({ getModels, sessionConfig: config, requireAuth, logger }));
+  app.use(createMessagesRouter(getMongoClient, requireAuth));
 
   // Everything below this point requires a login, and writes also require CSRF.
   app.use(requireAuth, requireCsrf);
